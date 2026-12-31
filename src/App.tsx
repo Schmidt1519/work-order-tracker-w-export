@@ -3,16 +3,19 @@ import './App.css'
 import { EditWorkOrderPanel } from './components/EditWorkOrderPanel'
 import { ExportButton } from './components/ExportButton'
 import { FilterBar } from './components/FilterBar'
+import { HistoryPanel } from './components/HistoryPanel'
 import { ImportButton } from './components/ImportButton'
 import { NewWorkOrderPanel } from './components/NewWorkOrderPanel'
+import { RoleSwitcher } from './components/RoleSwitcher'
 import { SummaryPanel } from './components/SummaryPanel'
 import { ImportReport } from './components/ImportReport'
 import { useAppState } from './components/useAppState'
 import { WorkOrderTable } from './components/WorkOrderTable'
 import { EMPTY_FILTERS, applyFilters, townOptions } from './lib/filters'
 import { todayIso } from './lib/pastDue'
+import { DISPATCHER, ordersVisibleTo } from './lib/permissions'
 import { summarize } from './lib/summary'
-import type { Status, WorkOrderFormValues } from './lib/types'
+import type { CurrentUser, Status, WorkOrderFormValues } from './lib/types'
 
 type Props = {
   /** Injected in tests so past-due flags don't depend on the real date. */
@@ -27,7 +30,11 @@ function App({ today = todayIso() }: Props) {
   const [panel, setPanel] = useState<{ mode: 'new' } | { mode: 'edit'; id: string } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
-  const visible = applyFilters(state.workOrders, filters, state.technicians)
+  // Not saved: a reload goes back to the dispatcher view.
+  const [user, setUser] = useState<CurrentUser>(DISPATCHER)
+  const isDispatcher = user.role === 'dispatcher'
+  const orders = ordersVisibleTo(state.workOrders, user)
+  const visible = applyFilters(orders, filters, state.technicians)
   const editing =
     panel?.mode === 'edit' ? (state.workOrders.find((o) => o.id === panel.id) ?? null) : null
 
@@ -38,7 +45,7 @@ function App({ today = todayIso() }: Props) {
   }
 
   const onCreate = (values: WorkOrderFormValues): string[] => {
-    const result = create(values)
+    const result = create(user, values)
     if (!result.ok) return result.errors
     setPanel(null)
     setMessage(`Created ${result.id}.`)
@@ -46,7 +53,7 @@ function App({ today = todayIso() }: Props) {
   }
 
   const onSaveEdit = (id: string, values: WorkOrderFormValues): string[] => {
-    const result = update(id, values)
+    const result = update(user, id, values)
     if (!result.ok) return result.errors
     setRowErrors((prev) => ({ ...prev, [id]: [] }))
     setPanel(null)
@@ -58,8 +65,17 @@ function App({ today = todayIso() }: Props) {
     if (to === 'Cancelled' && !window.confirm(`Cancel work order ${id}? This cannot be undone.`)) {
       return
     }
-    const result = update(id, { status: to })
+    const result = update(user, id, { status: to })
     setRowErrors((prev) => ({ ...prev, [id]: result.ok ? [] : result.errors }))
+  }
+
+  const onChangeView = (next: CurrentUser) => {
+    setUser(next)
+    setPanel(null)
+    setFilters(EMPTY_FILTERS)
+    setRowErrors({})
+    setMessage(null)
+    setImportError(null)
   }
 
   const onImport = async (file: File) => {
@@ -96,13 +112,18 @@ function App({ today = todayIso() }: Props) {
       <header className="app-header">
         <h1>Work Order Tracker</h1>
         <div className="header-buttons">
-          <button type="button" onClick={() => openPanel({ mode: 'new' })}>
-            New work order
-          </button>
-          <ImportButton onFile={onImport} />
-          <button type="button" onClick={onReset}>
-            Reset to sample data
-          </button>
+          <RoleSwitcher user={user} technicians={state.technicians} onChange={onChangeView} />
+          {isDispatcher && (
+            <>
+              <button type="button" onClick={() => openPanel({ mode: 'new' })}>
+                New work order
+              </button>
+              <ImportButton onFile={onImport} />
+              <button type="button" onClick={onReset}>
+                Reset to sample data
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -119,7 +140,16 @@ function App({ today = todayIso() }: Props) {
         />
       )}
 
-      {editing && (
+      {editing && !isDispatcher && (
+        <HistoryPanel
+          order={editing}
+          technicians={state.technicians}
+          auditEntries={state.auditEntries}
+          onClose={() => setPanel(null)}
+        />
+      )}
+
+      {editing && isDispatcher && (
         <EditWorkOrderPanel
           key={editing.id}
           order={editing}
@@ -130,14 +160,14 @@ function App({ today = todayIso() }: Props) {
         />
       )}
 
-      <SummaryPanel summary={summarize(state.workOrders, today)} />
+      <SummaryPanel summary={summarize(orders, today)} />
 
       <FilterBar
         filters={filters}
         onChange={setFilters}
-        towns={townOptions(state.workOrders)}
+        towns={townOptions(orders)}
         shown={visible.length}
-        total={state.workOrders.length}
+        total={orders.length}
       />
 
       <ExportButton orders={visible} technicians={state.technicians} today={today} />
@@ -147,14 +177,15 @@ function App({ today = todayIso() }: Props) {
         technicians={state.technicians}
         today={today}
         emptyMessage={
-          state.workOrders.length === 0 ? 'No work orders.' : 'No work orders match these filters.'
+          orders.length === 0 ? 'No work orders.' : 'No work orders match these filters.'
         }
         onChangeStatus={onChangeStatus}
         onEdit={(id) => openPanel({ mode: 'edit', id })}
         rowErrors={rowErrors}
+        openLabel={isDispatcher ? 'Edit' : 'History'}
       />
 
-      {state.lastImport && <ImportReport report={state.lastImport} />}
+      {isDispatcher && state.lastImport && <ImportReport report={state.lastImport} />}
     </main>
   )
 }

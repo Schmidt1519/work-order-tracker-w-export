@@ -16,6 +16,8 @@ with a plain-English reason.
   every value that was cleaned up.
 - **Imports more CSV files.** New orders are added. Rows that reuse an ID or can't be read are
   rejected with the reason, and existing orders and history are left alone.
+- **Has dispatcher and technician views**, chosen with "View as". A technician sees only their own
+  orders and can move their status. This is a view, not a login.
 - **Flags problems.** Past-due orders are flagged, and so are orders that break a rule: no priority,
   due date before created date, or Completed with no technician.
 - **Search, filter and sort.** Search by ID, customer, town, issue or technician, filter by status,

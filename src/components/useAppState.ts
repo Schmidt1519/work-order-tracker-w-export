@@ -2,12 +2,10 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { appReducer, loadState, saveState } from '../lib/appState'
 import { mergeImport, type MergeResult } from '../lib/importMerge'
 import { todayIso } from '../lib/pastDue'
-import type { WorkOrderFormValues } from '../lib/types'
+import { actionFor, actorFor, checkAllowed } from '../lib/permissions'
+import type { CurrentUser, WorkOrderFormValues } from '../lib/types'
 import { createWorkOrder, type CreateResult } from '../lib/workOrderCreate'
 import { updateWorkOrder, type UpdateResult, type WorkOrderPatch } from '../lib/workOrderUpdate'
-
-/** Until the optional role switcher exists, every change is made as the dispatcher. */
-const ACTOR = 'dispatcher'
 
 /** App state backed by localStorage. Loads once, saves after every change. */
 export function useAppState() {
@@ -30,9 +28,13 @@ export function useAppState() {
   }
 
   /** Change an existing order. The order and its audit entries are saved together or not at all. */
-  const update = (id: string, patch: WorkOrderPatch): UpdateResult => {
+  const update = (user: CurrentUser, id: string, patch: WorkOrderPatch): UpdateResult => {
+    const order = state.workOrders.find((o) => o.id === id)
+    const denied = checkAllowed(user, actionFor(patch), order)
+    if (denied) return { ok: false, errors: [denied] }
+
     const result = updateWorkOrder(state, id, patch, {
-      actor: ACTOR,
+      actor: actorFor(user, state.technicians),
       now: new Date().toISOString(),
       today: todayIso(),
     })
@@ -41,7 +43,10 @@ export function useAppState() {
   }
 
   /** Add a new order. Saved only if the values and the resulting state are valid. */
-  const create = (values: WorkOrderFormValues): CreateResult => {
+  const create = (user: CurrentUser, values: WorkOrderFormValues): CreateResult => {
+    const denied = checkAllowed(user, 'create')
+    if (denied) return { ok: false, errors: [denied] }
+
     const result = createWorkOrder(state, values, { now: new Date().toISOString() })
     if (result.ok) dispatch({ type: 'commit', state: result.state })
     return result
