@@ -3,6 +3,7 @@ import './App.css'
 import { EditWorkOrderPanel } from './components/EditWorkOrderPanel'
 import { ExportButton } from './components/ExportButton'
 import { FilterBar } from './components/FilterBar'
+import { ImportButton } from './components/ImportButton'
 import { NewWorkOrderPanel } from './components/NewWorkOrderPanel'
 import { SummaryPanel } from './components/SummaryPanel'
 import { ImportReport } from './components/ImportReport'
@@ -19,12 +20,13 @@ type Props = {
 }
 
 function App({ today = todayIso() }: Props) {
-  const { state, notice, resetToSample, update, create } = useAppState()
+  const { state, notice, resetToSample, update, create, importCsv } = useAppState()
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [rowErrors, setRowErrors] = useState<Record<string, string[]>>({})
   // Only one panel is open at a time: the new-order form or one order's edit form.
   const [panel, setPanel] = useState<{ mode: 'new' } | { mode: 'edit'; id: string } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
   const visible = applyFilters(state.workOrders, filters, state.technicians)
   const editing =
     panel?.mode === 'edit' ? (state.workOrders.find((o) => o.id === panel.id) ?? null) : null
@@ -32,6 +34,7 @@ function App({ today = todayIso() }: Props) {
   const openPanel = (next: typeof panel) => {
     setPanel(next)
     setMessage(null)
+    setImportError(null)
   }
 
   const onCreate = (values: WorkOrderFormValues): string[] => {
@@ -59,12 +62,32 @@ function App({ today = todayIso() }: Props) {
     setRowErrors((prev) => ({ ...prev, [id]: result.ok ? [] : result.errors }))
   }
 
+  const onImport = async (file: File) => {
+    setMessage(null)
+    setImportError(null)
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setImportError(`${file.name} could not be read.`)
+      return
+    }
+    const result = importCsv(text)
+    if (!result.ok) {
+      setImportError(`${file.name} was not imported. ${result.error}`)
+      return
+    }
+    const rows = `${result.imported} ${result.imported === 1 ? 'row' : 'rows'}`
+    setMessage(`Imported ${rows}, rejected ${result.rejected}. See Last import below.`)
+  }
+
   const onReset = () => {
     if (window.confirm('Replace all work orders and the audit log with the sample data?')) {
       resetToSample()
       setRowErrors({})
       setPanel(null)
       setMessage(null)
+      setImportError(null)
     }
   }
 
@@ -76,6 +99,7 @@ function App({ today = todayIso() }: Props) {
           <button type="button" onClick={() => openPanel({ mode: 'new' })}>
             New work order
           </button>
+          <ImportButton onFile={onImport} />
           <button type="button" onClick={onReset}>
             Reset to sample data
           </button>
@@ -83,6 +107,7 @@ function App({ today = todayIso() }: Props) {
       </header>
 
       {notice && <p role="alert">{notice}</p>}
+      {importError && <p role="alert">{importError}</p>}
       {message && <p role="status">{message}</p>}
 
       {panel?.mode === 'new' && (
