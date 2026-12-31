@@ -39,7 +39,7 @@ Choices made where docs/BRIEF.md or docs/DATA_MODELS.md left room. Newest at the
   `changedAt` already records when. `completedOn` is logged.
 - **Status changes don't require fixing data issues first.** For example, WO-1005 can be scheduled
   without a priority; the flag stays until the order is edited. The edit form enforces those rules.
-- **The actor is `dispatcher`** until the optional role switcher exists.
+- **The actor is `dispatcher`, or the technician's name** in a technician view.
 - **Audit entry IDs are `audit-1`, `audit-2`, …** in order. The log is append-only, so a number is
   never reused.
 
@@ -153,3 +153,13 @@ Other choices:
   report records it.
 - **Rows with unreadable characters are rejected.** The file has to be saved as UTF-8.
 - **A file that is empty or missing columns changes nothing** and says why.
+
+## Dispatcher and technician views (`src/lib/permissions.ts`)
+- **Chosen with "View as".** There is no login, so this is a view, not security. A real version
+  needs the same checks on a server. The choice isn't saved; a reload returns to dispatcher.
+- **A technician sees only orders assigned to them**, including in the summary, town filter and
+  export.
+- **A technician can only move status** on their own orders (including Cancel) and read the
+  history. Creating, editing, importing, reset and the import report are dispatcher only.
+- **Switching view closes any open panel and clears filters.**
+- **The admin role (managing users) is not built.** It is outside the required and optional lists.

@@ -458,4 +458,60 @@ describe('App', () => {
       expect(dataRows()).toHaveLength(9)
     })
   })
+
+  describe('technician view', () => {
+    const viewAs = (name: string) =>
+      userEvent.selectOptions(screen.getByRole('combobox', { name: 'View as' }), name)
+    const ids = () => dataRows().map((r) => within(r).getAllByRole('cell')[0].textContent)
+
+    it('shows only that technician\'s orders, in the list, summary and town filter', async () => {
+      render(<App today={TODAY} />)
+      await viewAs('T. Nguyen')
+
+      expect(ids()).toEqual(['WO-1001', 'WO-1006', 'WO-1003'])
+      expect(screen.getByText('Showing 3 of 3 work orders')).toBeInTheDocument()
+      const summary = screen.getByRole('region', { name: 'Summary' })
+      expect(within(summary).getByText('Past due').nextElementSibling).toHaveTextContent('3')
+      const towns = within(screen.getByRole('combobox', { name: 'Town' })).getAllByRole('option')
+      expect(towns.map((o) => o.textContent)).toEqual(['Any town', 'Buhler', 'Newton'])
+    })
+
+    it('hides dispatcher controls, and brings them back', async () => {
+      render(<App today={TODAY} />)
+      await viewAs('T. Nguyen')
+
+      for (const name of ['New work order', 'Reset to sample data']) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      }
+      expect(screen.queryByLabelText('Import CSV')).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Last import' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
+
+      await viewAs('Dispatcher')
+      expect(ids()).toHaveLength(9)
+      expect(screen.getByRole('button', { name: 'New work order' })).toBeInTheDocument()
+    })
+
+    it('records a status move under the technician\'s name, shown in History', async () => {
+      render(<App today={TODAY} />)
+      await viewAs('T. Nguyen')
+      await userEvent.click(within(rowFor('WO-1003')).getByRole('button', { name: 'Start work' }))
+      await userEvent.click(within(rowFor('WO-1003')).getByRole('button', { name: 'History' }))
+
+      const panel = within(screen.getByRole('region', { name: 'History of WO-1003' }))
+      expect(panel.getByRole('cell', { name: 'T. Nguyen' })).toBeInTheDocument()
+      expect(panel.queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it('closes the open form and clears filters when the view changes', async () => {
+      render(<App today={TODAY} />)
+      await userEvent.click(screen.getByRole('button', { name: 'New work order' }))
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'maple')
+      await viewAs('D. Ortiz')
+
+      expect(screen.queryByRole('region', { name: 'New work order' })).not.toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('')
+    })
+  })
 })

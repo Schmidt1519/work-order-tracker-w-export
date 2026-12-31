@@ -9,7 +9,10 @@ type Props = {
   today: string
   emptyMessage?: string
   onChangeStatus: (id: string, to: Status) => void
+  /** Open an order's panel. */
   onEdit: (id: string) => void
+  /** "Edit" for the dispatcher, "History" where editing isn't allowed. */
+  openLabel?: string
   /** Errors from the last failed change, by work order ID. */
   rowErrors?: Record<string, string[]>
 }
@@ -49,6 +52,7 @@ export function WorkOrderTable({
   emptyMessage = 'No work orders.',
   onChangeStatus,
   onEdit,
+  openLabel = 'Edit',
   rowErrors = {},
 }: Props) {
   const technicianName = new Map(technicians.map((t) => [t.id, t.name]))
@@ -101,7 +105,7 @@ export function WorkOrderTable({
             </td>
             <td>
               <button type="button" className="edit-button" onClick={() => onEdit(order.id)}>
-                Edit
+                {openLabel}
               </button>
               <StatusActions order={order} onChangeStatus={onChangeStatus} />
               {(rowErrors[order.id] ?? []).length > 0 && (
