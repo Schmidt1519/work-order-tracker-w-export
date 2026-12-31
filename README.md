@@ -47,6 +47,9 @@ In the app:
 - **New work order** opens a blank form. New orders start as New and get the next ID (WO-1011, …).
 - **Edit** on a row opens the form and that order's change history.
 - **Status buttons** on each row show only the allowed moves. Cancel asks for confirmation.
+- **Export CSV** downloads the orders currently listed.
+- **Import CSV** adds the orders in a file. The result is shown under **Last import**.
+- **View as** switches between the dispatcher and a technician's own orders.
 - **Reset to sample data** replaces everything, including the audit log, with the sample.
 
 Other commands:

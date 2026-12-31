@@ -6,7 +6,7 @@ export function ImportReport({ report }: { report: ImportResult }) {
   const cleaned = report.imported.filter((row) => row.changes.length > 0)
 
   return (
-    <section aria-labelledby="import-report-heading">
+    <section className="import-report" aria-labelledby="import-report-heading">
       <h2 id="import-report-heading">Last import</h2>
       <p>
         Imported {report.imported.length} {report.imported.length === 1 ? 'row' : 'rows'},
