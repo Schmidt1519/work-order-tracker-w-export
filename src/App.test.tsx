@@ -400,4 +400,31 @@ describe('App', () => {
       expect(summaryValue('In Progress')).toBe('3')
     })
   })
+
+  describe('export', () => {
+    it('downloads the filtered list, in the order shown', async () => {
+      const blobs: Blob[] = []
+      URL.createObjectURL = vi.fn((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:export'
+      })
+      URL.revokeObjectURL = vi.fn()
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      render(<App today={TODAY} />)
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Scheduled')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+      const rows = (await blobs[0].text()).trim().split('\r\n').slice(1)
+      expect(rows.map((r) => r.split(',')[0])).toEqual(['WO-1010', 'WO-1005', 'WO-1003'])
+      expect(click).toHaveBeenCalled()
+      click.mockRestore()
+    })
+
+    it('is disabled when nothing is shown', async () => {
+      render(<App today={TODAY} />)
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'zzz')
+      expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
+    })
+  })
 })

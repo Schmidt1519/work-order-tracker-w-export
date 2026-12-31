@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import { EditWorkOrderPanel } from './components/EditWorkOrderPanel'
+import { ExportButton } from './components/ExportButton'
 import { FilterBar } from './components/FilterBar'
 import { NewWorkOrderPanel } from './components/NewWorkOrderPanel'
 import { SummaryPanel } from './components/SummaryPanel'
@@ -113,6 +114,8 @@ function App({ today = todayIso() }: Props) {
         shown={visible.length}
         total={state.workOrders.length}
       />
+
+      <ExportButton orders={visible} technicians={state.technicians} today={today} />
 
       <WorkOrderTable
         orders={visible}
