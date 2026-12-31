@@ -14,6 +14,8 @@ with a plain-English reason.
 
 - **Loads work orders from CSV** and shows them in a list. An import report shows rejected rows and
   every value that was cleaned up.
+- **Imports more CSV files.** New orders are added. Rows that reuse an ID or can't be read are
+  rejected with the reason, and existing orders and history are left alone.
 - **Flags problems.** Past-due orders are flagged, and so are orders that break a rule: no priority,
   due date before created date, or Completed with no technician.
 - **Search, filter and sort.** Search by ID, customer, town, issue or technician, filter by status,

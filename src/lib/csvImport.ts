@@ -28,8 +28,17 @@ type JoinedRecord = RawRecord & { joins: { index: number; from: string; to: stri
  * Nothing is dropped or changed silently.
  *
  * @param now ISO UTC timestamp used for `lastModifiedDate` and the report.
+ * @param existing What the tracker already holds. Rows reusing an ID are rejected, and
+ *   known technicians are reused. The result lists only the new orders and technicians.
  */
-export function importWorkOrdersCsv(text: string, now: string): CsvImportOutcome {
+export function importWorkOrdersCsv(
+  text: string,
+  now: string,
+  existing: { workOrders: WorkOrder[]; technicians: Technician[] } = {
+    workOrders: [],
+    technicians: [],
+  },
+): CsvImportOutcome {
   const records = readRecords(text.replace(/^﻿/, ''))
   if (records.length === 0) {
     return { ok: false, error: 'The file is empty.' }
@@ -47,7 +56,8 @@ export function importWorkOrdersCsv(text: string, now: string): CsvImportOutcome
   const imported: ImportedRow[] = []
   const rejected: RejectedRow[] = []
   const importedById = new Map<string, ImportedRow>()
-  const technicians = new Map<string, Technician>()
+  const trackedById = new Map(existing.workOrders.map((o) => [o.id, o]))
+  const technicians = new Map(existing.technicians.map((t) => [t.id, t]))
 
   for (const record of joinSplitRows(records.slice(1), header.length)) {
     const raw = rawValues(header, record.cells)
@@ -75,8 +85,21 @@ export function importWorkOrdersCsv(text: string, now: string): CsvImportOutcome
     const result = WorkOrderSchema.safeParse(candidate)
     const reasons = result.success ? [] : unique(result.error.issues.map((i) => i.message))
 
+    if (Object.values(raw).some((value) => value.includes('\uFFFD'))) {
+      reasons.push(
+        'Some characters could not be read. Save the file as CSV UTF-8 and import it again.',
+      )
+    }
+
+    const tracked = trackedById.get(candidate.id)
     const firstWithId = importedById.get(candidate.id)
-    if (firstWithId) {
+    if (tracked) {
+      const same = result.success && sameCsvValues(tracked, result.data)
+      reasons.push(
+        `${candidate.id} is already in the tracker` +
+          (same ? ' with the same details.' : " with different details. The tracker's copy was kept."),
+      )
+    } else if (firstWithId) {
       const same = result.success && sameDetails(firstWithId.workOrder, result.data)
       reasons.push(
         `Duplicate ID ${candidate.id}: already imported from line ${firstWithId.rowNumber}` +
@@ -91,12 +114,22 @@ export function importWorkOrdersCsv(text: string, now: string): CsvImportOutcome
 
     const workOrder = result.data
     const technicianName = cleanName(row.assigned_to)
-    if (workOrder.technicianId && technicianName && !technicians.has(workOrder.technicianId)) {
-      technicians.set(workOrder.technicianId, {
-        id: workOrder.technicianId,
-        name: technicianName,
-        active: true,
-      })
+    if (workOrder.technicianId && technicianName) {
+      const known = technicians.get(workOrder.technicianId)
+      if (!known) {
+        technicians.set(workOrder.technicianId, {
+          id: workOrder.technicianId,
+          name: technicianName,
+          active: true,
+        })
+      } else if (known.name !== technicianName) {
+        changes.push({
+          field: 'assigned_to',
+          from: technicianName,
+          to: known.name,
+          reason: 'Matched to an existing technician',
+        })
+      }
     }
 
     const importedRow: ImportedRow = { rowNumber: record.line, workOrder, changes }
@@ -107,7 +140,7 @@ export function importWorkOrdersCsv(text: string, now: string): CsvImportOutcome
   return {
     ok: true,
     workOrders: imported.map((r) => r.workOrder),
-    technicians: [...technicians.values()],
+    technicians: [...technicians.values()].filter((t) => !existing.technicians.includes(t)),
     report: { importedAt: now, imported, rejected },
   }
 }
@@ -294,6 +327,21 @@ function cleanName(raw: string): string | null {
 
 function collapseSpaces(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
+}
+
+/** Compare only what a CSV row holds, not completion date or timestamps. */
+function sameCsvValues(a: WorkOrder, b: WorkOrder): boolean {
+  const fields = [
+    'customer',
+    'town',
+    'issue',
+    'priority',
+    'status',
+    'technicianId',
+    'createdOn',
+    'dueOn',
+  ] as const
+  return fields.every((field) => a[field] === b[field])
 }
 
 /** Both orders come from the same import (same `now`) and schema, so key order and timestamps match. */

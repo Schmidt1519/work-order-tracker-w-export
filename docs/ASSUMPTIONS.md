@@ -143,3 +143,13 @@ Other choices:
 - **Header names** are matched ignoring case. Column order doesn't matter, and extra columns are ignored.
   A file missing a required column fails as a whole with a message.
 - **Technicians** come from the distinct `assigned_to` names, with stable IDs (`T. Nguyen` → `tech-t-nguyen`).
+
+## Importing another CSV (`src/lib/importMerge.ts`)
+- **Import adds orders; it never changes existing ones.** A row whose ID is already tracked is
+  rejected, saying whether its details match. Edits and the audit log are kept.
+- **Imports write no audit entries**, like the first load. The import report shows the latest
+  file only.
+- **A different spelling of a known technician** (`t nguyen`) uses the existing name, and the
+  report records it.
+- **Rows with unreadable characters are rejected.** The file has to be saved as UTF-8.
+- **A file that is empty or missing columns changes nothing** and says why.

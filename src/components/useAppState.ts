@@ -1,5 +1,6 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { appReducer, loadState, saveState } from '../lib/appState'
+import { mergeImport, type MergeResult } from '../lib/importMerge'
 import { todayIso } from '../lib/pastDue'
 import type { WorkOrderFormValues } from '../lib/types'
 import { createWorkOrder, type CreateResult } from '../lib/workOrderCreate'
@@ -14,7 +15,12 @@ export function useAppState() {
   const [state, dispatch] = useReducer(appReducer, initial.state)
   const [notice, setNotice] = useState(initial.notice)
 
+  // Reading a file takes a moment, so the import uses the latest state, not the one
+  // from when the file was picked.
+  const latest = useRef(state)
+
   useEffect(() => {
+    latest.current = state
     saveState(window.localStorage, state)
   }, [state])
 
@@ -41,5 +47,12 @@ export function useAppState() {
     return result
   }
 
-  return { state, notice, resetToSample, update, create }
+  /** Add the orders in a CSV file. An unusable file changes nothing. */
+  const importCsv = (text: string): MergeResult => {
+    const result = mergeImport(latest.current, text, new Date().toISOString())
+    if (result.ok) dispatch({ type: 'commit', state: result.state })
+    return result
+  }
+
+  return { state, notice, resetToSample, update, create, importCsv }
 }

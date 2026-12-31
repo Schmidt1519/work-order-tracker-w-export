@@ -427,4 +427,35 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
     })
   })
+
+  describe('import', () => {
+    const upload = (text: string) =>
+      userEvent.upload(
+        screen.getByLabelText('Import CSV'),
+        new File([text], 'orders.csv', { type: 'text/csv' }),
+      )
+
+    it('adds new orders and shows which rows were rejected and why', async () => {
+      render(<App today={TODAY} />)
+      await upload(
+        [
+          'id,customer,town,issue,priority,status,assigned_to,created,due',
+          'WO-2001,Prairie Vet,Newton,No dial tone,High,New,,2026-12-01,2026-12-05',
+          'WO-2002,Elm Farm,Inman,Cut drop,Urgent,New,,2026-12-01,2026-12-05',
+        ].join('\n'),
+      )
+
+      expect(await screen.findByText('Imported 1 row, rejected 1. See Last import below.'))
+        .toBeInTheDocument()
+      expect(dataRows()).toHaveLength(10)
+      expect(screen.getByText(/Line 3 \(WO-2002\): Priority must be one of/)).toBeInTheDocument()
+    })
+
+    it('says why a file cannot be imported, and changes nothing', async () => {
+      render(<App today={TODAY} />)
+      await upload('name,phone\nx,y')
+      expect(await screen.findByRole('alert')).toHaveTextContent('missing required column')
+      expect(dataRows()).toHaveLength(9)
+    })
+  })
 })
