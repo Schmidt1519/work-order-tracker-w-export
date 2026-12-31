@@ -96,7 +96,15 @@ Choices made where docs/BRIEF.md or docs/DATA_MODELS.md left room. Newest at the
 - **The priority filter has a "No priority" option** for imported orders with a blank priority.
 - **Town options come from the data**, not a fixed list.
 - **Filters aren't saved.** They reset when the page reloads.
-- **The CSV export will use the same `applyFilters`**, so it matches what's on screen.
+- **The CSV export uses the same `applyFilters`**, so it matches what's on screen.
+
+## CSV export (`src/lib/csvExport.ts`)
+- **Same nine columns as the import**, so the file can be imported again. Completion dates and the
+  audit log are not in it.
+- **Technician names, not IDs.** Missing values are blank.
+- **Values starting with `=`, `+`, `-` or `@` get a leading `'`**, so a spreadsheet doesn't run them
+  as formulas. The `'` stays if the file is imported again.
+- **The file starts with a UTF-8 byte-order mark** so Excel shows accented names correctly.
 
 ## Audit log
 - **A work order holds only its current state.** History lives in audit entries.

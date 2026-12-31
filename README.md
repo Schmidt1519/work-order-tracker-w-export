@@ -24,8 +24,8 @@ with a plain-English reason.
 - **Keeps an audit log.** Every edit and status change records the field, old value, new value, who
   and when. Each order's history is shown under its edit form.
 
-Coming next: a summary (count by status, count past due, average days open for Completed orders) and
-CSV export of the filtered list.
+- **Summarizes** counts by status, past-due orders and average days open for Completed orders.
+- **Exports the filtered list to CSV**, in the order shown.
 
 ## How to use it
 
